@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isNonGuest() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isGuest == false;
+    }
+
+    match /articles/{articleId} {
+      allow read: if resource.data.isActive == true;
+      allow write: if false;
+    }
+
+    match /experts/{expertId} {
+      allow read: if resource.data.verificationStatus == 'approved';
+      allow write: if false;
+    }
+
+    match /perspectives/{perspectiveId} {
+      allow read: if resource.data.status == 'published';
+      allow write: if false;
+    }
+
+    match /comments/{commentId} {
+      allow read: if resource.data.status == 'published';
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid);
+    }
+
+    match /users/{uid}/bookmarks/{articleId} {
+      allow read, write: if isOwner(uid) && isNonGuest();
+    }
+
+    match /expertApplications/{applicationId} {
+      allow read: if isOwner(resource.data.userId);
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isOwner(resource.data.userId);
+      allow write: if false;
+    }
+  }
+}
